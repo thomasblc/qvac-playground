@@ -101,6 +101,19 @@ only, with a WebSocket Origin allowlist so a stray web page cannot reach the loc
 - **FLUX.2 Klein**: fails to create a diffusion context even with its VAE on 0.15.0, so image
   generation offers Stable Diffusion 2.1 and SDXL (both load standalone).
 
+## Known issues / priority fixes (queued, not yet done)
+
+1. **Explore tab restructure**: the capability side-rail renders mis-positioned (looks centered,
+   not flush left). Bigger ask: fold the capability rail into the Playground tab instead of a
+   separate Explore tab.
+2. **Visual-compare sheet crops images wrong**: `buildVisualSheetSVG` forces a square clip with
+   `preserveAspectRatio="xMidYMid slice"`, cropping non-square sources (seen on the upscale demo,
+   text cut off on the sides). Use "meet" (letterbox) or size cells to the source aspect ratio.
+3. **Chat needs a Clear button** to wipe the conversation history and reset the message list.
+4. **Creative LLM benchmark doesn't show outputs**: SVG/HTML-animation/story prompts only report
+   speed metrics, never the generated SVG/HTML - defeats the point of a creative bench (comparing
+   quality/output, like visual-compare does for images).
+
 ## Roadmap (remaining)
 - **Multimodal benchmark metrics**: per-modality speed cards for TTS/STT (RTF), embeddings
   (embeddings/s), translate (ms/sentence), reusing the branded-shareable framework.
