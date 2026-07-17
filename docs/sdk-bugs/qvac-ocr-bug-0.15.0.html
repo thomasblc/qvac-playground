@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>QVAC SDK bug: OCR engine unusable (0.15.0)</title>
+<style>
+  :root{--bg:#0e0f0f;--card:#17181a;--panel:#1e1f20;--line:#2b2d2f;--fg:#fff;--mut:#9aa3ab;--accent:#16e3c1;--bad:#ff6b6b;--warn:#f5c451}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;line-height:1.55;font-size:15px}
+  .wrap{max-width:900px;margin:0 auto;padding:40px 24px 80px}
+  .bar{height:5px;background:var(--accent);border-radius:3px;margin-bottom:26px}
+  h1{font-size:26px;margin:0 0 6px}
+  h2{font-size:18px;margin:34px 0 12px;border-bottom:1px solid var(--line);padding-bottom:8px}
+  .sub{color:var(--mut);margin:0 0 20px}
+  .verdict{display:inline-block;background:var(--bad);color:#fff;font-weight:700;font-size:13px;padding:4px 12px;border-radius:6px;letter-spacing:.4px;text-transform:uppercase}
+  .kv{display:grid;grid-template-columns:180px 1fr;gap:6px 16px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;font-size:14px}
+  .kv div:nth-child(odd){color:var(--mut)}
+  code,pre{font-family:ui-monospace,Menlo,monospace}
+  code{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:1px 6px;font-size:13px}
+  pre{background:#0a0b0b;border:1px solid var(--line);border-radius:10px;padding:16px;overflow-x:auto;font-size:12.5px;line-height:1.5}
+  .err{color:var(--bad)} .ok{color:var(--accent)} .warnc{color:var(--warn)}
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:6px 0}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--mut);font-weight:600}
+  td code{font-size:12px}
+  .case{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--bad);border-radius:8px;padding:12px 16px;margin:10px 0}
+  .case.good{border-left-color:var(--accent)}
+  .case b{font-size:14px}
+  .case .e{color:var(--bad);font-family:ui-monospace,Menlo,monospace;font-size:12.5px;display:block;margin-top:6px;white-space:pre-wrap}
+  .case .e.g{color:var(--accent)}
+  ul{padding-left:20px}
+  li{margin:6px 0}
+  .foot{color:var(--mut);font-size:13px;margin-top:40px;border-top:1px solid var(--line);padding-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar"></div>
+  <h1>QVAC SDK: the dedicated OCR engine cannot be loaded on 0.15.0</h1>
+  <p class="sub">Every registry OCR model fails to load through <code>ocr()</code> / the <code>ggml-ocr</code> engine. A multimodal-model workaround exists. <span class="verdict">Confirmed</span></p>
+
+  <h2>Environment</h2>
+  <div class="kv">
+    <div>Package</div><div><code>@qvac/sdk@0.15.0</code> (npm <code>latest</code>)</div>
+    <div>Runtime</div><div>Node (desktop), macOS 26, Apple M5 Max / 36 GB. The failure is a model-load/format error, not hardware-specific.</div>
+    <div>Canonical OCR engine</div><div><code>MODEL_TYPES.ocr === "ggml-ocr"</code> (the legacy <code>onnx-ocr</code> plugin is gone in 0.15 — see case D)</div>
+    <div>Repro script</div><div><code>docs/integrations/sdk-bugs/ocr-repro.mjs</code> (run inside any recipe with the SDK installed)</div>
+  </div>
+
+  <h2>TL;DR</h2>
+  <ul>
+    <li>The <code>ggml-ocr</code> engine's detection step opens the detector file as <b>GGUF</b>, but the registry ships the DocTR detectors as <b>.onnx</b> → <code class="err">failed to open GGUF: …db_mobilenet_v3_large.onnx</code>.</li>
+    <li>The one detector/recognizer that IS shipped as <code>.gguf</code> (<code>OCR_DOCTR</code>) is <b>missing a required tensor</b> → <code class="err">CrnnGen2Weights load failed: missing tensor: FeatureExtraction.ConvNet.0.weight</code>.</li>
+    <li>The registry serves the DocTR detectors/recognizers as <b>.onnx</b> but tags them <code>engine: "ggml-ocr"</code> — i.e. it advertises ONNX artifacts under an engine whose loader expects GGUF. <code>modelRegistryList()</code> returns <b>23</b> OCR entries on 0.15.0 (19 <code>.onnx</code> + 4 <code>.gguf</code>, all tagged <code>ggml-ocr</code>), so they are visible to discovery; the failure is purely at <b>load time</b>, not discovery.</li>
+    <li>Net effect: <b>no combination of the registry's OCR models loads</b> via the documented <code>ocr()</code> path on 0.15.0.</li>
+    <li>Workaround that works today: the multimodal OCR model <code>OCR_0_6B_MULTIMODAL_Q4_K_M</code> (engine <code>llamacpp-completion</code>) via <code>completion()</code> + an image attachment.</li>
+  </ul>
+
+  <h2>The registry OCR artifacts (note the format mismatch)</h2>
+  <table>
+    <tr><th>Constant</th><th>Role</th><th>File format</th><th>engine</th></tr>
+    <tr><td><code>OCR_DOCTR</code></td><td>recognizer</td><td><code>.gguf</code></td><td>ggml-ocr</td></tr>
+    <tr><td><code>OCR_RECOGNIZER_CRNN_MOBILENET_V3_SMALL</code></td><td>recognizer</td><td class="err"><code>.onnx</code></td><td>ggml-ocr</td></tr>
+    <tr><td><code>OCR_DETECTOR_DB_MOBILENET_V3_LARGE</code></td><td>detector</td><td class="err"><code>.onnx</code></td><td>ggml-ocr</td></tr>
+    <tr><td><code>OCR_DETECTOR_DB_RESNET50</code></td><td>detector</td><td class="err"><code>.onnx</code></td><td>ggml-ocr</td></tr>
+    <tr><td><code>OCR_CRAFT_DETECTOR</code></td><td>detector</td><td class="err"><code>.onnx</code></td><td>ggml-ocr</td></tr>
+  </table>
+  <p class="sub">The engine is named <code>ggml-ocr</code> and its loader calls "open GGUF", but every detector (and one recognizer variant) is distributed as <code>.onnx</code>.</p>
+
+  <h2>Reproduction — every documented usage fails</h2>
+  <p class="sub">Verified against 0.15.0. Case A follows the <code>ocr()</code> JSDoc <code>@example</code> verbatim (single <code>modelId</code>).</p>
+  <div class="case"><b>A · recognizer GGUF alone (per <code>ocr()</code> @example)</b>
+    <span class="e">LOAD FAILED → StepRecognizeText: CrnnGen2Weights load failed: missing tensor: FeatureExtraction.ConvNet.0.weight</span></div>
+  <div class="case"><b>B · GGUF recognizer + ONNX detector (<code>modelConfig.detectorModelSrc</code>)</b>
+    <span class="e">LOAD FAILED → StepDetectionInference: failed to open GGUF: …/db_mobilenet_v3_large.onnx</span></div>
+  <div class="case"><b>C · ONNX recognizer + ONNX detector</b>
+    <span class="e">LOAD FAILED → StepDetectionInference: failed to open GGUF: …/db_mobilenet_v3_large.onnx</span></div>
+  <div class="case"><b>D · legacy <code>modelType: "onnx-ocr"</code></b>
+    <span class="e">LOAD FAILED → Plugin not found for model type "onnx-ocr". (the ONNX OCR plugin was removed in 0.15)</span></div>
+  <div class="case good"><b>Workaround · multimodal OCR model via <code>completion()</code> + attachment</b>
+    <span class="e g">WORKS → "HELLO QVAC 2026"  (input: a PNG rendering that exact text)</span></div>
+
+  <h2>Minimal repro</h2>
+  <pre>// docs/integrations/sdk-bugs/ocr-repro.mjs  — run inside a recipe with @qvac/sdk 0.15.0
+// needs any text image at /tmp/qvac_text.png
+import * as SDK from "@qvac/sdk";
+const { loadModel, ocr, MODEL_TYPES } = SDK;
+
+// Fails: StepDetectionInference: failed to open GGUF: ...db_mobilenet_v3_large.onnx
+await loadModel({
+  modelSrc: SDK.OCR_DOCTR.src,               // recognizer (.gguf)
+  modelType: MODEL_TYPES.ggmlOcr,            // "ggml-ocr"
+  modelConfig: { detectorModelSrc: SDK.OCR_DETECTOR_DB_MOBILENET_V3_LARGE.src }, // detector (.onnx)
+});</pre>
+
+  <h2>Root cause (hypotheses for the team)</h2>
+  <ol>
+    <li><b>Format mismatch.</b> The <code>ggml-ocr</code> engine expects GGUF detectors/recognizers, but the registry serves ONNX. Either the engine should accept ONNX (as the removed <code>onnx-ocr</code> plugin did), or the registry needs GGUF-converted DocTR detectors.</li>
+    <li><b>Broken GGUF recognizer.</b> The one GGUF artifact (<code>OCR_DOCTR</code>) is missing <code>FeatureExtraction.ConvNet.0.weight</code> — its GGUF conversion looks incomplete.</li>
+    <li><b>Registry serves ONNX under a GGUF engine.</b> The OCR detector/recognizer entries are tagged <code>engine: "ggml-ocr"</code> but their files are <code>.onnx</code>. They show up fine in <code>modelRegistryList()</code> (23 entries: 19 <code>.onnx</code> + 4 <code>.gguf</code>, all engine <code>ggml-ocr</code>), so discovery is not the problem — the <code>ggml-ocr</code> loader then tries to open those ONNX files as GGUF and fails. Either the engine must accept ONNX, or the registry must ship GGUF-converted DocTR artifacts under this engine.</li>
+  </ol>
+
+  <h2>Impact</h2>
+  <p>Standalone OCR (detector+recognizer via <code>ocr()</code>) is unusable on 0.15.0 with the shipped registry models. Any app relying on the dedicated OCR path (e.g. document scanning, receipts) is blocked and must fall back to a multimodal LLM, which is heavier and slower than a purpose-built DocTR pipeline.</p>
+
+  <div class="foot">
+    Reported from the QVAC Playground build (<code>test/25-llm-lab</code>). Repro + this report live in <code>docs/integrations/sdk-bugs/</code>.
+    All errors above are verbatim from <code>@qvac/sdk@0.15.0</code> on 2026-07-17.
+  </div>
+</div>
+</body>
+</html>

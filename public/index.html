@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>QVAC Playground</title>
+<link rel="stylesheet" href="app.css" />
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18.98 12.34h-1.01v-1.95a.39.39 0 0 0-.11-.27l-1.85-1.99a.36.36 0 0 0-.29-.13H4.26c-.11 0-.22.05-.29.13L2.11 10.12a.39.39 0 0 0-.11.27v2.84c0 .1.04.2.11.27l1.85 1.99c.08.08.18.13.3.13h17.45c.11 0 .22-.05.29-.13 0 0-2.8-3.15-3.02-3.15Zm-4.29-.4c0 .22-.18.4-.4.4H5.69a.4.4 0 0 1-.4-.4v-.25c0-.22.18-.4.4-.4h8.59c.11 0 .21.04.28.12l.01.01c.08.08.12.18.12.28v.24Z" fill="#16E3C1"/></svg>
+    <span class="brand-name">Playground</span>
+  </div>
+  <div class="hw" id="hw">detecting hardware...</div>
+</header>
+
+<div class="bar">
+  <label>Model
+    <select id="model"></select>
+  </label>
+  <span id="model-fit" class="fit"></span>
+  <input id="local" type="text" placeholder="...or a local .gguf path (optional)" autocomplete="off" />
+  <div class="tabs">
+    <button class="tab active" data-tab="play">Playground</button>
+    <button class="tab" data-tab="bench">Benchmark</button>
+    <button class="tab" data-tab="explore">Explore</button>
+    <button class="tab" data-tab="models">Models</button>
+    <button class="tab" data-tab="sdk">SDK</button>
+  </div>
+</div>
+
+<main>
+  <!-- PLAYGROUND -->
+  <section id="play" class="pane active">
+    <div id="messages"><div class="empty">Pick a model and say something. You'll see TTFT (time to first token) and decode speed (tokens/sec) for every reply. Everything runs on this machine.</div></div>
+    <div class="composer">
+      <textarea id="chat-text" placeholder="Ask anything... (Enter to send, Shift+Enter for a newline)"></textarea>
+      <button id="send" class="primary">Send</button>
+    </div>
+  </section>
+
+  <!-- BENCHMARK -->
+  <section id="bench" class="pane">
+    <div class="bench-type">
+      <span class="bc-label">Benchmark</span>
+      <select id="bench-kind">
+        <option value="llm">LLM speed (tok/s)</option>
+        <option value="image">Image generation (compare)</option>
+        <option value="upscale">Image upscale (compare)</option>
+      </select>
+      <span class="bc-hint">visual modes run the same input through several models and build a shareable card</span>
+    </div>
+    <div class="bench-config" id="llm-config">
+      <div class="bc-block">
+        <div class="bc-label">Models to benchmark <span class="bc-hint">tick 2 or more to compare side by side</span></div>
+        <div id="bench-models" class="model-checks"></div>
+        <div id="models-note" class="bc-hint"></div>
+      </div>
+      <div class="bc-block bc-params">
+        <label>Prompt set<select id="bp-set"></select></label>
+        <label>Runs / prompt<input id="bp-runs" type="number" min="1" max="5" value="2" /></label>
+        <label>Max tokens<input id="bp-max" type="number" min="32" max="1024" step="32" value="256" /></label>
+      </div>
+      <div class="bc-block">
+        <div class="bc-label">Prompts in this set <span class="bc-hint">the exact inputs each model receives</span></div>
+        <div id="bp-prompts" class="bp-prompts"></div>
+      </div>
+      <div class="bench-head">
+        <button id="run-bench" class="primary">Run benchmark</button>
+        <span class="bench-note" id="bench-note"></span>
+      </div>
+    </div>
+    <div id="bench-status" class="bench-status"></div>
+    <div id="report" class="report" style="display:none">
+      <div id="card-wrap" class="card-wrap"></div>
+      <div class="report-actions">
+        <button id="dl-png" class="primary">Download PNG</button>
+        <button id="copy-report">Copy report text</button>
+      </div>
+      <table id="bench-table" class="bench-table"></table>
+    </div>
+
+    <!-- VISUAL COMPARE (image gen / upscale) -->
+    <div class="bench-config" id="visual-config" style="display:none">
+      <div class="bc-block" id="vc-input"></div>
+      <div class="bc-block">
+        <div class="bc-label">Models <span class="bc-hint">tick 2+ to compare on the same input</span></div>
+        <div id="vc-models" class="model-checks"></div>
+      </div>
+      <div class="bench-head">
+        <button id="vc-run" class="primary">Compare</button>
+        <span class="bench-note" id="vc-note"></span>
+      </div>
+    </div>
+    <div id="vc-status" class="bench-status"></div>
+    <div id="visual-report" class="report" style="display:none">
+      <div id="vc-card" class="card-wrap"></div>
+      <div class="report-actions">
+        <button id="vc-dl" class="primary">Download PNG</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- EXPLORE (capability rail) -->
+  <section id="explore" class="pane">
+    <div class="rail-layout">
+      <aside id="cap-rail" class="cap-rail"></aside>
+      <div id="cap-work" class="cap-work"></div>
+    </div>
+    <div id="code-dock" class="code-dock" hidden></div>
+  </section>
+
+  <!-- MODELS -->
+  <section id="models" class="pane">
+    <div class="models-grid">
+      <!-- Discover -->
+      <div class="mpanel">
+        <h3>Discover <span class="mhint">browse the QVAC registry, download with progress</span></h3>
+        <div class="disco-controls">
+          <select id="disco-modality"></select>
+          <input id="disco-q" type="text" placeholder="search models (name, params, quant)..." autocomplete="off" />
+          <button id="disco-search" class="primary">Search</button>
+        </div>
+        <div class="disco-url">
+          <input id="disco-url-in" type="text" placeholder="...or paste a HuggingFace / Hyperdrive / HTTP .gguf URL" autocomplete="off" />
+          <button id="disco-url-go">Download URL</button>
+        </div>
+        <div id="disco-status" class="mstatus"></div>
+        <div id="disco-results" class="disco-results"></div>
+      </div>
+
+      <!-- Local + folders -->
+      <div class="mpanel">
+        <h3>On this machine <span class="mhint" id="local-count"></span></h3>
+        <div id="local-list" class="local-list"></div>
+        <h4>Scan folders</h4>
+        <div id="folder-list" class="folder-list"></div>
+        <div class="folder-add">
+          <input id="folder-in" type="text" placeholder="add a folder to scan (e.g. /Volumes/SSD/models)" autocomplete="off" />
+          <button id="folder-add-btn">Add folder</button>
+        </div>
+      </div>
+    </div>
+    <div id="downloads" class="downloads"></div>
+  </section>
+
+  <!-- SDK -->
+  <section id="sdk" class="pane">
+    <div class="mpanel sdk-panel">
+      <h3>QVAC SDK <span class="mhint">this playground is a live example of the SDK, and it can manage the SDK itself</span></h3>
+      <div class="sdk-versions">
+        <div class="sdk-ver"><span class="sv-lab">installed</span><b id="sdk-current">-</b></div>
+        <div class="sdk-ver"><span class="sv-lab">latest on npm</span><b id="sdk-latest">-</b></div>
+        <div id="sdk-state" class="sdk-state"></div>
+      </div>
+      <div class="sdk-actions">
+        <button id="sdk-update" class="primary">Update to latest</button>
+        <button id="sdk-refresh">Check again</button>
+        <code id="sdk-cmd" class="sdk-cmd"></code>
+      </div>
+      <div id="sdk-banner" class="sdk-banner" style="display:none"></div>
+      <pre id="sdk-log" class="sdk-log" style="display:none"></pre>
+    </div>
+  </section>
+</main>
+
+<div id="toasts"></div>
+<script src="app.js"></script>
+</body>
+</html>

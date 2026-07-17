@@ -1,0 +1,14 @@
+{
+  "name": "qvac-playground",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "The UI of the QVAC SDK: run every on-device AI capability (chat, TTS, STT, translate, image gen, upscale, VLM, OCR, RAG, embeddings) from the browser, benchmark models into shareable cards, and copy the exact SDK code. 100% on-device.",
+  "license": "MIT",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@qvac/sdk": "^0.15.0",
+    "ws": "^8.18.0"
+  }
+}
