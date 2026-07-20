@@ -65,6 +65,13 @@ function vlm(mainConst, mmprojConst, label) {
   const c = SDK[mainConst], p = SDK[mmprojConst];
   return c && c.src && p && p.src ? { name: label, src: c.src, mmproj: p.src, modelId: c.modelId } : null;
 }
+// a split-layout diffusion pick (FLUX = base + LLM text-encoder + VAE). Only offered if ALL parts
+// resolve on this SDK build, so we never advertise a model that would fail at load for missing companions.
+function splitDiffusion(mainConst, label, llmConst, vaeConst) {
+  const c = SDK[mainConst], llm = SDK[llmConst], vae = SDK[vaeConst];
+  if (!(c && c.src && llm && llm.src && vae && vae.src)) return null;
+  return { name: label, src: c.src, engine: c.engine, modelId: c.modelId, cfg: { llmModelSrc: llm.src, vaeModelSrc: vae.src } };
+}
 const MODEL_PICKS = {
   embed: [pick("EMBEDDINGGEMMA_300M_Q4_0", "EmbeddingGemma 300M · Q4"), pick("EMBEDDINGGEMMA_300M_Q8_0", "EmbeddingGemma 300M · Q8")].filter(Boolean),
   tts: [pick("TTS_EN_SUPERTONIC_Q8_0", "Supertonic · Q8"), pick("TTS_EN_SUPERTONIC_Q4_0", "Supertonic · Q4")].filter(Boolean),
@@ -76,7 +83,7 @@ const MODEL_PICKS = {
     pick("SD_V2_1_1B_Q4_0", "Stable Diffusion 2.1 · Q4"),
     pick("SD_V2_1_1B_Q8_0", "Stable Diffusion 2.1 · Q8"),
     pick("SDXL_BASE_1_0_3B_Q4_0", "SDXL Base 1.0 · Q4"),
-    pick("FLUX_2_KLEIN_4B_Q4_0", "FLUX.2 Klein 4B · Q4", { cfg: { llmModelSrc: SDK.QWEN3_4B_Q4_K_M?.src, vaeModelSrc: SDK.FLUX_2_KLEIN_4B_VAE?.src } }),
+    splitDiffusion("FLUX_2_KLEIN_4B_Q4_0", "FLUX.2 Klein 4B · Q4", "QWEN3_4B_Q4_K_M", "FLUX_2_KLEIN_4B_VAE"),
   ].filter(Boolean),
   upscale: [pick("REALESRGAN_X4PLUS", "RealESRGAN x4plus"), pick("REALESRGAN_X4PLUS_ANIME_6B", "RealESRGAN x4plus anime")].filter(Boolean),
   see: [vlm("QWEN3VL_2B_MULTIMODAL_Q4_K", "MMPROJ_QWEN3VL_2B_MULTIMODAL_Q4_K", "Qwen3-VL 2B"), vlm("SMOLVLM2_500M_MULTIMODAL_Q8_0", "MMPROJ_SMOLVLM2_500M_MULTIMODAL_Q8_0", "SmolVLM2 500M")].filter(Boolean),
