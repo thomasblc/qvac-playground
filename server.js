@@ -309,12 +309,16 @@ let llm = { tag: null, modelId: null };
 function loadTag(src, modelType, cfg) { return src + "|" + modelType + "|" + JSON.stringify(cfg || {}); }
 // Generic loader for ANY modality. One shared slot (chat + capabilities) keeps RAM capped: loading a
 // capability model unloads the previous one. modelType is the engine string for that modality.
-async function ensureLoaded(src, modelType, cfg) {
+async function ensureLoaded(src, modelType, cfg, onLoadProgress) {
   if (!src) throw new Error("no model source");
   const tag = loadTag(src, modelType, cfg);
   if (llm.tag === tag && llm.modelId) return llm.modelId;
   if (llm.modelId) { try { await unloadModel({ modelId: llm.modelId, clearStorage: false }); } catch {} llm = { tag: null, modelId: null }; }
-  const modelId = await loadModel({ modelSrc: src, modelType, modelConfig: cfg || {} });
+  // First load of a split-layout model (FLUX) downloads multi-GB companions inside loadModel, before
+  // any generation progressStream exists. Relay download progress so the UI never looks frozen.
+  const opts = { modelSrc: src, modelType, modelConfig: cfg || {} };
+  if (typeof onLoadProgress === "function") opts.onProgress = onLoadProgress;
+  const modelId = await loadModel(opts);
   llm = { tag, modelId };
   return modelId;
 }
@@ -675,7 +679,8 @@ wss.on("connection", (ws) => {
           const size = Math.min(768, Math.max(128, Math.round((+m.size || 512) / 8) * 8)); // diffusion requires multiple-of-8 dims
           const steps = Math.min(50, Math.max(1, Math.round(+m.steps || 20)));
           const r = await runExclusive(async () => {
-            const modelId = await ensureLoaded(m.src, MODEL_TYPES?.sdcppGeneration || "sdcpp-generation", { device: "gpu", ...(DIFFUSION_LOAD_CFG[m.src] || {}) });
+            const onLoad = (p) => send({ type: "load.progress", id: m.id, pct: p && p.percentage, downloaded: p && p.downloaded, total: p && p.total });
+            const modelId = await ensureLoaded(m.src, MODEL_TYPES?.sdcppGeneration || "sdcpp-generation", { device: "gpu", ...(DIFFUSION_LOAD_CFG[m.src] || {}) }, onLoad);
             const t0 = Date.now();
             const res = diffusion({ modelId, prompt: String(m.prompt), negative_prompt: m.negative || undefined, width: size, height: size, steps, seed: m.seed != null && m.seed !== "" ? +m.seed : undefined });
             for await (const t of res.progressStream) send({ type: "gen.progress", id: m.id, step: t.step, total: t.totalSteps });
@@ -760,7 +765,8 @@ wss.on("connection", (ws) => {
               send({ type: "vc.progress", id: m.id, model: mm.name, i, total: models.length });
               try {
                 if (modality === "image") {
-                  const modelId = await ensureLoaded(mm.src, MODEL_TYPES?.sdcppGeneration || "sdcpp-generation", { device: "gpu", ...(DIFFUSION_LOAD_CFG[mm.src] || {}) });
+                  const onLoad = (p) => send({ type: "vc.load", id: m.id, model: mm.name, pct: p && p.percentage, downloaded: p && p.downloaded, total: p && p.total });
+                  const modelId = await ensureLoaded(mm.src, MODEL_TYPES?.sdcppGeneration || "sdcpp-generation", { device: "gpu", ...(DIFFUSION_LOAD_CFG[mm.src] || {}) }, onLoad);
                   const t0 = Date.now();
                   const res = diffusion({ modelId, prompt: String(m.prompt), width: size, height: size, steps, seed: m.seed != null && m.seed !== "" ? +m.seed : undefined });
                   for await (const _ of res.progressStream) { /* drain */ }
