@@ -337,12 +337,12 @@ const PROMPTS = {
   short:    { id: "short",    label: "Short answer", cat: "text",      text: "In one sentence, what is a vector database?" },
   explain:  { id: "explain",  label: "Explanation",  cat: "text",      text: "Explain how LoRA fine-tuning works, in about 120 words." },
   longform: { id: "longform", label: "Long-form",    cat: "text",      text: "Write a ~250-word overview of on-device AI: what it is, the main benefits, the trade-offs, and three concrete use cases." },
-  story:    { id: "story",    label: "Creative story (~2k words)", cat: "creative", predict: 3000, text: "Write a complete short story of about 1500 words titled 'The Last Lighthouse Keeper of Cygnus Station'. Give it a clear beginning, middle, and end, with vivid description and real dialogue. Write the full story now." },
+  story:    { id: "story",    label: "Creative story (~2k words)", cat: "creative", render: "text", predict: 3000, text: "Write a complete short story of about 1500 words titled 'The Last Lighthouse Keeper of Cygnus Station'. Give it a clear beginning, middle, and end, with vivid description and real dialogue. Write the full story now." },
   reason:   { id: "reason",   label: "Reasoning (5 problems)", cat: "reasoning", predict: 2048, text: REASONING, answers: [270, 686, 486, 15, 3] },
   math:     { id: "math",     label: "Math word problem", cat: "reasoning", text: "A bat and a ball cost $1.10 together. The bat costs $1.00 more than the ball. How much does the ball cost? Show your steps.", answers: [0.05] },
   code:     { id: "code",     label: "Code", cat: "code", text: "Write a JavaScript function that returns the nth Fibonacci number using memoization. Include a one-line usage example." },
-  svg:      { id: "svg",      label: "Creative SVG (T-rex knitting)", cat: "creative", predict: 3000, text: "Output ONLY a single self-contained SVG image (start with <svg ...> including a viewBox, end with </svg>) of a Tyrannosaurus Rex knitting a wool sweater with knitting needles. Colorful, recognizable, a little funny. No explanation, SVG markup only." },
-  anim:     { id: "anim",     label: "HTML animation (walking robot)", cat: "creative", predict: 4000, text: "Output ONLY a single self-contained HTML document (inline CSS + JS, no external libraries) that animates a small robot with a head, torso, two arms and two legs doing a continuous walking cycle across a simple landscape (sky, sun/clouds, grass). No explanation, HTML only." },
+  svg:      { id: "svg",      label: "Creative SVG (T-rex knitting)", cat: "creative", render: "svg", predict: 3000, text: "Output ONLY a single self-contained SVG image (start with <svg ...> including a viewBox, end with </svg>) of a Tyrannosaurus Rex knitting a wool sweater with knitting needles. Colorful, recognizable, a little funny. No explanation, SVG markup only." },
+  anim:     { id: "anim",     label: "HTML animation (walking robot)", cat: "creative", render: "html", predict: 4000, text: "Output ONLY a single self-contained HTML document (inline CSS + JS, no external libraries) that animates a small robot with a head, torso, two arms and two legs doing a continuous walking cycle across a simple landscape (sky, sun/clouds, grass). No explanation, HTML only." },
 };
 const PROMPT_SETS = {
   quick:    { label: "Quick",     ids: ["short", "explain"] },
@@ -396,6 +396,7 @@ async function runBench(key, localPath, cfg, onProgress) {
   onProgress?.({ phase: "warming up" });
   await runOnce(modelId, [{ role: "user", content: "Say hello." }], null, { predict: 16, temp: 0 });
   const runs = [];
+  const creative = []; // captured outputs for creative prompts, so the UI can render + compare them
   let done = 0; const total = prompts.length * cfg.runs;
   let device = "?";
   for (const p of prompts) {
@@ -406,6 +407,8 @@ async function runBench(key, localPath, cfg, onProgress) {
       const r = await runOnce(modelId, [{ role: "user", content: p.text }], null, gen);
       device = r.device !== "?" ? r.device : device;
       const sc = p.answers ? scoreAnswers(r.text, p.answers) : null; // correctness for prompts with ground truth
+      // keep the first run's raw output for creative prompts (svg/html/text) - the whole point is to compare results
+      if (p.cat === "creative" && i === 0) creative.push({ id: p.id, label: p.label, kind: p.render || "text", text: r.text });
       runs.push({ prompt: p.id, label: p.label, ttft: r.ttft, tokPerSec: r.tokPerSec, prefillTokPerSec: r.prefillTokPerSec, genTok: r.genTok, promptTok: r.promptTok, totalMs: r.totalMs, correct: sc ? sc.correct : null, scorable: sc ? sc.total : null });
       done++;
     }
@@ -427,6 +430,7 @@ async function runBench(key, localPath, cfg, onProgress) {
     avgPrefillTokPerSec: +avg(prefills).toFixed(1),
     totalGenTok: runs.reduce((s, r) => s + r.genTok, 0),
     answerScore,
+    creative,
     runsPerPrompt: cfg.runs, runs,
   };
 }

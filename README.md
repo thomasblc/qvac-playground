@@ -24,13 +24,12 @@ more from the registry with live progress.
 
 ## What it does
 
-### Playground (chat)
-Pick a local LLM, chat, and every reply shows live metrics read from the SDK's own stats (not
-wall-clock guesses): TTFT, decode tok/s, prefill tok/s, token count, and a GPU/CPU device badge.
-Multi-turn history, markdown rendering, and the model used are shown under each reply.
-
-### Explore (the capability rail)
-One workbench per SDK capability: inputs, run, output, a metric strip, and a "Show the code" panel.
+### Playground (capability rail)
+A left rail lists every SDK capability; the selected one opens its workbench (inputs, run, output, a
+metric strip, and a "Show the code" panel). **Chat** is the default: pick a local LLM, and every reply
+shows live metrics read from the SDK's own stats (not wall-clock guesses) — TTFT, decode tok/s, prefill
+tok/s, token count, a GPU/CPU badge, the model used — with multi-turn history, markdown rendering, and a
+Clear button.
 
 | Group | Capability | Status |
 |---|---|---|
@@ -57,6 +56,9 @@ resolve all their components. Only capabilities whose functions exist in the ins
   warmup not counted, greedy decoding for determinism.
 - **Reasoning correctness**: the reasoning and math prompts carry ground-truth answers, so the card
   shows how many the model got right (e.g. "4/6 answers correct"), not just how fast it ran.
+- **Creative outputs rendered**: the creative set (SVG, HTML animation, story) shows the actual
+  generated result per model — SVG as an image, HTML in a sandboxed iframe, story as text — so you
+  compare quality, not just speed, side by side across models.
 - **Visual comparison** (image generation / upscale): run the same prompt or image through several
   models and get a **branded, share-ready PNG** with the QVAC mark, per-model outputs, metrics, and
   the exact run config.
@@ -100,19 +102,6 @@ only, with a WebSocket Origin allowlist so a stray web page cannot reach the loc
   and [`docs/sdk-bugs/ocr-repro.mjs`](docs/sdk-bugs/ocr-repro.mjs).
 - **FLUX.2 Klein**: fails to create a diffusion context even with its VAE on 0.15.0, so image
   generation offers Stable Diffusion 2.1 and SDXL (both load standalone).
-
-## Known issues / priority fixes (queued, not yet done)
-
-1. **Explore tab restructure**: the capability side-rail renders mis-positioned (looks centered,
-   not flush left). Bigger ask: fold the capability rail into the Playground tab instead of a
-   separate Explore tab.
-2. **Visual-compare sheet crops images wrong**: `buildVisualSheetSVG` forces a square clip with
-   `preserveAspectRatio="xMidYMid slice"`, cropping non-square sources (seen on the upscale demo,
-   text cut off on the sides). Use "meet" (letterbox) or size cells to the source aspect ratio.
-3. **Chat needs a Clear button** to wipe the conversation history and reset the message list.
-4. **Creative LLM benchmark doesn't show outputs**: SVG/HTML-animation/story prompts only report
-   speed metrics, never the generated SVG/HTML - defeats the point of a creative bench (comparing
-   quality/output, like visual-compare does for images).
 
 ## Roadmap (remaining)
 - **Multimodal benchmark metrics**: per-modality speed cards for TTS/STT (RTF), embeddings

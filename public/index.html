@@ -24,20 +24,19 @@
   <div class="tabs">
     <button class="tab active" data-tab="play">Playground</button>
     <button class="tab" data-tab="bench">Benchmark</button>
-    <button class="tab" data-tab="explore">Explore</button>
     <button class="tab" data-tab="models">Models</button>
     <button class="tab" data-tab="sdk">SDK</button>
   </div>
 </div>
 
 <main>
-  <!-- PLAYGROUND -->
+  <!-- PLAYGROUND (capability rail + workbench; chat is the default capability) -->
   <section id="play" class="pane active">
-    <div id="messages"><div class="empty">Pick a model and say something. You'll see TTFT (time to first token) and decode speed (tokens/sec) for every reply. Everything runs on this machine.</div></div>
-    <div class="composer">
-      <textarea id="chat-text" placeholder="Ask anything... (Enter to send, Shift+Enter for a newline)"></textarea>
-      <button id="send" class="primary">Send</button>
+    <div class="rail-layout">
+      <aside id="cap-rail" class="cap-rail"></aside>
+      <div id="cap-work" class="cap-work"></div>
     </div>
+    <div id="code-dock" class="code-dock" hidden></div>
   </section>
 
   <!-- BENCHMARK -->
@@ -79,6 +78,7 @@
         <button id="copy-report">Copy report text</button>
       </div>
       <table id="bench-table" class="bench-table"></table>
+      <div id="creative-out" class="creative-wrap"></div>
     </div>
 
     <!-- VISUAL COMPARE (image gen / upscale) -->
@@ -100,15 +100,6 @@
         <button id="vc-dl" class="primary">Download PNG</button>
       </div>
     </div>
-  </section>
-
-  <!-- EXPLORE (capability rail) -->
-  <section id="explore" class="pane">
-    <div class="rail-layout">
-      <aside id="cap-rail" class="cap-rail"></aside>
-      <div id="cap-work" class="cap-work"></div>
-    </div>
-    <div id="code-dock" class="code-dock" hidden></div>
   </section>
 
   <!-- MODELS -->

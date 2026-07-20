@@ -50,6 +50,8 @@ button.primary:disabled{opacity:.35;cursor:not-allowed}
 .report-actions button:not(.primary){background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:var(--r-btn);padding:9px 16px;font-weight:500}
 .report-actions button:not(.primary):hover{background:#262829}
 main{max-width:1000px;margin:0 auto;padding:24px 28px 64px}
+/* the Playground (capability rail) wants a wide, left-anchored sidebar layout, not the narrow centered column */
+body:has(#play.active) main{max-width:1320px}
 .pane{display:none}.pane.active{display:block}
 
 /* playground */
@@ -195,11 +197,10 @@ main{max-width:1000px;margin:0 auto;padding:24px 28px 64px}
 .sdk-cmd{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:6px 10px;color:var(--muted);font-size:12px;font-family:ui-monospace,Menlo,monospace}
 .sdk-banner{margin-top:14px;background:var(--panel);border:1px solid rgba(22,227,193,.5);border-radius:var(--r-card);padding:13px 15px;font-size:13px;line-height:1.6}
 .sdk-log{margin-top:14px;background:#0e0f0f;border:1px solid var(--line);border-radius:var(--r-btn);padding:12px;max-height:300px;overflow:auto;font-size:12px;color:var(--muted);white-space:pre-wrap;font-family:ui-monospace,Menlo,monospace}
-/* ===== Explore (capability rail) ===== */
-#explore{max-width:none}
-.rail-layout{display:grid;grid-template-columns:220px 1fr;gap:18px}
+/* ===== capability rail (Playground tab) ===== */
+.rail-layout{display:grid;grid-template-columns:210px minmax(0,1fr);gap:26px;align-items:start}
 @media(max-width:760px){.rail-layout{grid-template-columns:1fr}}
-.cap-rail{display:flex;flex-direction:column;gap:16px}
+.cap-rail{display:flex;flex-direction:column;gap:16px;position:sticky;top:16px}
 .cap-group{display:flex;flex-direction:column;gap:4px}
 .cap-gl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:2px}
 .cap-item{display:flex;align-items:center;gap:6px;text-align:left;background:transparent;border:1px solid transparent;color:var(--text);border-radius:var(--r-btn);padding:8px 11px;cursor:pointer;font-size:13px;transition:.12s}
@@ -210,6 +211,13 @@ main{max-width:1000px;margin:0 auto;padding:24px 28px 64px}
 .cap-soon{color:var(--muted);border:1px solid var(--line)}
 .cap-na{color:var(--bad);border:1px solid var(--line)}
 .cap-work{min-height:300px}
+/* chat capability */
+.chat-wb{max-width:900px}
+.chat-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.chat-head h2{margin:0;font-size:17px;font-weight:600}
+.chat-head h2 .mhint{font-weight:400}
+.chat-clear{background:var(--panel);border:1px solid var(--line);color:var(--muted);border-radius:var(--r-btn);padding:6px 13px;font-size:12px;font-weight:500;cursor:pointer;flex:0 0 auto}
+.chat-clear:hover{background:#262829;color:var(--text)}
 .wb{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);padding:20px 22px;max-width:720px}
 .wb h2{margin:0 0 16px;font-size:17px;font-weight:600}
 .wb h2 .mhint{font-weight:400}
@@ -260,3 +268,19 @@ main{max-width:1000px;margin:0 auto;padding:24px 28px 64px}
 .io-info b{color:var(--text);font-weight:600}
 .io-arrow{color:var(--accent)}
 .io-scale{color:var(--accent);font-weight:700;border:1px solid var(--line);border-radius:5px;padding:1px 8px}
+
+/* creative benchmark outputs (SVG / HTML / story) */
+.creative-wrap{margin-top:22px}
+.creative-title{font-size:15px;font-weight:600;margin-bottom:12px}
+.creative-title .mhint{font-weight:400}
+.creative-group{margin-bottom:22px}
+.creative-label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}
+.creative-row{display:flex;gap:14px;flex-wrap:wrap}
+.creative-col{flex:1;min-width:240px;max-width:420px;background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);padding:12px}
+.creative-model{font-size:13px;font-weight:600;margin-bottom:8px}
+.creative-model em{color:var(--muted);font-style:normal;font-size:11px}
+.creative-out{width:100%;height:300px;border:1px solid var(--line);border-radius:8px;background:#fff;display:block}
+img.creative-out{object-fit:contain;background:#0e0f0f}
+.creative-text{max-height:300px;overflow:auto;font-size:13px;line-height:1.55;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px}
+.creative-fallback{font-size:12px;color:var(--muted)}
+.creative-fallback pre{white-space:pre-wrap;max-height:200px;overflow:auto;margin-top:6px;background:#0e0f0f;padding:8px;border-radius:6px}
