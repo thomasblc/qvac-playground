@@ -70,8 +70,14 @@ const MODEL_PICKS = {
   tts: [pick("TTS_EN_SUPERTONIC_Q8_0", "Supertonic · Q8"), pick("TTS_EN_SUPERTONIC_Q4_0", "Supertonic · Q4")].filter(Boolean),
   transcribe: [pick("PARAKEET_TDT_0_6B_V3_Q8_0", "Parakeet 0.6B · multilingual · Q8"), pick("PARAKEET_TDT_0_6B_V3_Q4_0", "Parakeet 0.6B · multilingual · Q4")].filter(Boolean),
   translate: [berg("en", "fr", "English → French"), berg("fr", "en", "French → English"), berg("en", "es", "English → Spanish"), berg("es", "en", "Spanish → English"), berg("en", "de", "English → German"), berg("de", "en", "German → English"), berg("en", "it", "English → Italian"), berg("en", "zh", "English → Chinese"), berg("en", "ru", "English → Russian"), berg("en", "ja", "English → Japanese")].filter(Boolean),
-  // FLUX.2 Klein won't create an sd context even with its VAE on 0.15.0 (needs more companions); SD 2.1 + SDXL load standalone.
-  diffusion: [pick("SD_V2_1_1B_Q4_0", "Stable Diffusion 2.1 · Q4"), pick("SD_V2_1_1B_Q8_0", "Stable Diffusion 2.1 · Q8"), pick("SDXL_BASE_1_0_3B_Q4_0", "SDXL Base 1.0 · Q4")].filter(Boolean),
+  // SD 2.1 + SDXL load standalone. FLUX.2 Klein is a split-layout model: it needs an LLM text-encoder
+  // (llmModelSrc) + its VAE (vaeModelSrc) passed at load (per the SDK's diffusion-flux2-klein example).
+  diffusion: [
+    pick("SD_V2_1_1B_Q4_0", "Stable Diffusion 2.1 · Q4"),
+    pick("SD_V2_1_1B_Q8_0", "Stable Diffusion 2.1 · Q8"),
+    pick("SDXL_BASE_1_0_3B_Q4_0", "SDXL Base 1.0 · Q4"),
+    pick("FLUX_2_KLEIN_4B_Q4_0", "FLUX.2 Klein 4B · Q4", { cfg: { llmModelSrc: SDK.QWEN3_4B_Q4_K_M?.src, vaeModelSrc: SDK.FLUX_2_KLEIN_4B_VAE?.src } }),
+  ].filter(Boolean),
   upscale: [pick("REALESRGAN_X4PLUS", "RealESRGAN x4plus"), pick("REALESRGAN_X4PLUS_ANIME_6B", "RealESRGAN x4plus anime")].filter(Boolean),
   see: [vlm("QWEN3VL_2B_MULTIMODAL_Q4_K", "MMPROJ_QWEN3VL_2B_MULTIMODAL_Q4_K", "Qwen3-VL 2B"), vlm("SMOLVLM2_500M_MULTIMODAL_Q8_0", "MMPROJ_SMOLVLM2_500M_MULTIMODAL_Q8_0", "SmolVLM2 500M")].filter(Boolean),
   ocr: [vlm("OCR_0_6B_MULTIMODAL_Q4_K_M", "MMPROJ_OCR_0_6B_MULTIMODAL_F16", "QVAC OCR 0.6B · multimodal")].filter(Boolean),
@@ -79,6 +85,9 @@ const MODEL_PICKS = {
   finetune: [pick("QWEN3_600M_INST_Q4", "Qwen3 0.6B (LoRA base)")].filter(Boolean),
   classify: [], // this registry build ships no image-classification models
 };
+// Some diffusion models need extra load-time companions (FLUX = LLM text-encoder + VAE). Map src -> config.
+const DIFFUSION_LOAD_CFG = {};
+for (const p of MODEL_PICKS.diffusion) if (p.cfg) DIFFUSION_LOAD_CFG[p.src] = p.cfg;
 // audio duration (seconds) from a WAV header, for the RTF metric; null for other formats.
 function wavSeconds(buf) {
   try {
@@ -218,12 +227,23 @@ const modelId = await loadModel({
 const { text } = translate({ modelId, text: "Good morning.", modelType: "nmt", stream: false });
 console.log(await text);`;
   }
-  if (op === "diffusion") return `${imp(["loadModel", "diffusion"], [s.imp])}
+  if (op === "diffusion") {
+    const cfg = DIFFUSION_LOAD_CFG[m.src]; // FLUX-style split-layout models carry companion srcs
+    const llm = cfg?.llmModelSrc ? constRef(cfg.llmModelSrc) : null;
+    const vae = cfg?.vaeModelSrc ? constRef(cfg.vaeModelSrc) : null;
+    const cfgLine = cfg
+      ? `\n  modelConfig: { llmModelSrc: ${llm.ref}, vaeModelSrc: ${vae.ref} }, // FLUX.2 needs an LLM text-encoder + VAE`
+      : "";
+    return `${imp(["loadModel", "diffusion"], [s.imp, llm?.imp, vae?.imp])}
 
-const modelId = await loadModel({ modelSrc: ${s.ref}, modelType: "sdcpp-generation" });
+const modelId = await loadModel({
+  modelSrc: ${s.ref},
+  modelType: "sdcpp-generation",${cfgLine}
+});
 const res = diffusion({ modelId, prompt: ${JSON.stringify(m.prompt || "a red apple")}, width: ${m.size || 512}, height: ${m.size || 512}, steps: ${m.steps || 20} });
 for await (const tick of res.progressStream) { /* {step,totalSteps} */ }
 const [png] = await res.outputs; // Uint8Array (PNG)`;
+  }
   if (op === "upscale") return `${imp(["loadModel", "upscale"], [s.imp])}
 import fs from "node:fs";
 
@@ -648,7 +668,7 @@ wss.on("connection", (ws) => {
           const size = Math.min(768, Math.max(128, Math.round((+m.size || 512) / 8) * 8)); // diffusion requires multiple-of-8 dims
           const steps = Math.min(50, Math.max(1, Math.round(+m.steps || 20)));
           const r = await runExclusive(async () => {
-            const modelId = await ensureLoaded(m.src, MODEL_TYPES?.sdcppGeneration || "sdcpp-generation", {});
+            const modelId = await ensureLoaded(m.src, MODEL_TYPES?.sdcppGeneration || "sdcpp-generation", { device: "gpu", ...(DIFFUSION_LOAD_CFG[m.src] || {}) });
             const t0 = Date.now();
             const res = diffusion({ modelId, prompt: String(m.prompt), negative_prompt: m.negative || undefined, width: size, height: size, steps, seed: m.seed != null && m.seed !== "" ? +m.seed : undefined });
             for await (const t of res.progressStream) send({ type: "gen.progress", id: m.id, step: t.step, total: t.totalSteps });
@@ -733,7 +753,7 @@ wss.on("connection", (ws) => {
               send({ type: "vc.progress", id: m.id, model: mm.name, i, total: models.length });
               try {
                 if (modality === "image") {
-                  const modelId = await ensureLoaded(mm.src, MODEL_TYPES?.sdcppGeneration || "sdcpp-generation", {});
+                  const modelId = await ensureLoaded(mm.src, MODEL_TYPES?.sdcppGeneration || "sdcpp-generation", { device: "gpu", ...(DIFFUSION_LOAD_CFG[mm.src] || {}) });
                   const t0 = Date.now();
                   const res = diffusion({ modelId, prompt: String(m.prompt), width: size, height: size, steps, seed: m.seed != null && m.seed !== "" ? +m.seed : undefined });
                   for await (const _ of res.progressStream) { /* drain */ }

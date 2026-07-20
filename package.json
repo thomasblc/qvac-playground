@@ -1,9 +1,8 @@
 {
-  "name": "qvac-playground",
+  "name": "25-llm-lab",
   "version": "1.0.0",
   "type": "module",
-  "description": "The UI of the QVAC SDK: run every on-device AI capability (chat, TTS, STT, translate, image gen, upscale, VLM, OCR, RAG, embeddings) from the browser, benchmark models into shareable cards, and copy the exact SDK code. 100% on-device.",
-  "license": "MIT",
+  "description": "LLM Lab: load the local LLMs you've downloaded, chat with live tok/s + TTFT, and run benchmarks with a shareable report card. 100% on-device via QVAC SDK.",
   "scripts": {
     "start": "node server.js"
   },

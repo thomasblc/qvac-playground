@@ -100,8 +100,9 @@ only, with a WebSocket Origin allowlist so a stray web page cannot reach the loc
   ONNX detectors as GGUF). Playground routes OCR through the multimodal OCR model instead. Full
   reproducible report: [`docs/sdk-bugs/qvac-ocr-bug-0.15.0.html`](docs/sdk-bugs/qvac-ocr-bug-0.15.0.html)
   and [`docs/sdk-bugs/ocr-repro.mjs`](docs/sdk-bugs/ocr-repro.mjs).
-- **FLUX.2 Klein**: fails to create a diffusion context even with its VAE on 0.15.0, so image
-  generation offers Stable Diffusion 2.1 and SDXL (both load standalone).
+- **FLUX.2 Klein** is a split-layout model: it loads only when given an LLM text-encoder
+  (`modelConfig.llmModelSrc`) plus its VAE (`vaeModelSrc`). The Playground wires those companions
+  automatically. Image generation offers Stable Diffusion 2.1, SDXL, and FLUX.2 Klein.
 
 ## Roadmap (remaining)
 - **Multimodal benchmark metrics**: per-modality speed cards for TTS/STT (RTF), embeddings
