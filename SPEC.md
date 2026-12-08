@@ -1,14 +1,12 @@
 # QVAC Playground - Spec (LLM Lab v2)
 
-> **What this is.** The plan to finish `test/25-llm-lab` and turn it from an LLM-only chat+benchmark
+> **What this is.** The plan to finish the LLM Lab prototype and turn it from an LLM-only chat+benchmark
 > tool into **the UI of the QVAC SDK**: a full local playground where an AI-familiar (non-dev) user can
 > download models, run every SDK capability from the browser, see live metrics, and copy the exact
 > code that produced each result. 100% on-device. No build step.
 >
-> **Why it matters (positioning).** This is column B from the accessibility audit: a *UI of the SDK*,
-> not a product built on top of it (that is qv.ac). It is the top-of-funnel for SDK adoption
-> (KPIs: npm downloads + GitHub stars + dev adoption). qv.ac hides the SDK; the Playground *exposes*
-> it, then hands the user the code. The benchmark is a first-class pillar, not a side feature: it is
+> **Why it matters (positioning).** This is a *UI of the SDK*, not a product built on top of it.
+> The Playground *exposes* the SDK, then hands the user the code. The benchmark is a first-class pillar, not a side feature: it is
 > the shareable, viral surface (report cards) that neither Ollama nor LM Studio produce.
 >
 > Status: **planning**. Author handoff doc. Last updated 2026-07-17.
